@@ -2,8 +2,10 @@
 
 The one source for the report pages that give-pr-review, reply-to-pr-review
 and multi-perspective-review publish as Claude artifacts. It is not a skill (no SKILL.md);
-the skills ship the generated `references/report-template.html` and their
-SKILL.md files tell Claude to copy and fill that file at run time.
+the skills ship the generated `references/report-template.html`, and
+`give-pr-review/scripts/render_report.py` fills it from a review
+folder's `findings.json` at run time (tested against this kit's script
+in `tests/render.test.js`).
 
 ## Layout
 

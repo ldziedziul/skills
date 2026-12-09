@@ -57,20 +57,15 @@ keys).
 
 Never trust the previous report's state; re-derive it:
 
-- **Threads with resolution state** - REST comments lack `isResolved`, so
-  use GraphQL:
+- **Threads, review bodies and top-level comments** - fetch them in one
+  call, into the review folder:
   ```bash
-  gh api graphql -f query='query {
-    repository(owner: "OWNER", name: "REPO") {
-      pullRequest(number: N) {
-        headRefOid state reviewDecision
-        reviewThreads(first: 60) { nodes { isResolved
-          comments(first: 30) { nodes {
-            databaseId author { login } createdAt body } } } } } } }'
+  python3 ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/fetch_pr_state.py OWNER/REPO N [--since <headSha>] --out <folder>/pr-state.json
   ```
-- **Review bodies** (`gh api repos/{o}/{r}/pulls/N/reviews`) and
-  **top-level comments** (`.../issues/N/comments`) - substantive findings
-  often live there, not in inline threads.
+  It holds every thread with its `isResolved` and comments (the user's
+  flagged `mine`), the review bodies and conversation comments -
+  substantive findings often live there, not in inline threads - the
+  pull request's commits and its files with their diff anchors.
 - **Branch state**: `git fetch`, ahead/behind vs origin, which relevant
   commits are local-only. Local-only commits mean links to them are dead
   for reviewers - track that.
@@ -98,7 +93,7 @@ the diff itself:
 where `<hash>` is the hex SHA-256 of the file path with no trailing
 newline (`printf '%s' "<path>" | shasum -a 256`) and `<S>` is `R` for a
 line in the new code (most references) or `L` for a removed/old-side
-line. Compute all hashes in one batch from the PR's file list. Diff
+line. `pr-state.json`'s `files` carries each file's `anchor` hash. Diff
 anchors are single-line and follow the live diff; for a line range, a
 file outside the PR diff, or evidence that must stay pinned, use a blob
 permalink at the reviewed commit
@@ -139,7 +134,8 @@ Each card gets a status pill; the header tally counts them:
 | `no action` (grey outline) | process notes etc. |
 | `no action` + `dropped` (grey outline, markup `st none dropped`) | the user dropped the card (`MY DECISION: drop`); it keeps its content and their reason, counts as no action, and hides by default on the page |
 
-**Commit-reply audit, every run**: for each pushed fix, check its thread
+**Commit-reply audit, every run** (`apply_evidence.py` does it and sets
+`replyMissing`, see section 8): for each pushed fix, check its thread
 contains a reply from the user linking the commit. A pushed fix whose
 thread is silent means the reviewer has no way to know they were heard -
 add a second red chip `commit reply missing` next to the green pill, count
@@ -184,22 +180,29 @@ argument after the acknowledgement.
 
 Skip this section when the run has no report (see the top).
 
-Start from [references/report-template.html](references/report-template.html):
-copy it and fill its `FILL:` sections - never write the UI from scratch. Its
-CSS and JS already implement the page's behaviour (filters, decisions,
-editable drafts, export), which `../_review-report-kit/README.md` describes.
-The template is generated from `../_review-report-kit/`; never edit it by
-hand - edit the kit and run
-`python3 ${CLAUDE_SKILL_DIR}/../_review-report-kit/build.py`. Keep on every run:
+The page is built from the review file, after it is written and checked
+(section 6) - never by hand:
 
-- **Exact refresh timestamp** in the header (`date -u +"%Y-%m-%d %H:%M UTC"`,
-  into `#updated-at`) - run it, never guess; the user checks staleness by it.
-- **Stable identity**: localStorage keys derive from card titles and the
-  key prefix, so keep titles stable across re-runs or the user's notes and
-  collapse states orphan. Set the template's `KEY_PREFIX` once per PR
-  (e.g. `triage-repo-127-`). Keep the favicon stable too.
-- **Republish the same file path** so the artifact URL never changes;
-  give each publish a short label (e.g. `refresh-1446utc`).
+```bash
+python3 ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/render_report.py <folder>
+```
+
+It fills [references/report-template.html](references/report-template.html)
+(generated from `../_review-report-kit/`, whose README describes the
+page's behaviour) from `findings.json`: one section per `section`, the
+cards with their quote, pills (and the `commit reply missing` chip),
+suggested fix and reply, the tally, the refresh time from `updatedAt`,
+and `KEY_PREFIX = "triage-<repo>-<pr>-"`. Keep card titles stable: the
+user's saved notes are keyed on them. Prose the file has no field for -
+the header line (branch, origin head, validation status), section notes
+- goes in an optional `<folder>/page.json` (the script's docstring
+lists the keys); a report first built by hand under another prefix
+keeps it with `"keyPrefix"` there.
+
+Publish `<folder>/report.html` - always that path, so the URL never
+changes - with a short label per publish (e.g. `refresh-1446utc`) and a
+stable favicon. To change how the page looks or behaves, edit the kit
+and run `python3 ${CLAUDE_SKILL_DIR}/../_review-report-kit/build.py`.
 
 When the user pastes an exported feedback block, act per entry, then
 update the affected cards and republish:
@@ -272,7 +275,7 @@ when they press Do or Send - is a short run, not a re-run:
      then set `reply` and append to `talk`.
    - `posted` set: the reply is on GitHub - `replied`, linked.
 3. Write `findings.json` (section 6), check it; if the review replies have a
-   report, rebuild and republish it.
+   report, rebuild it with `render_report.py` and republish it.
 4. Answer in chat a line per card: what you did.
 
 Fixes need the pull request's branch checked out where this session
@@ -282,17 +285,25 @@ is the user's call.
 ## 8. Re-run checklist
 
 1. Timestamp via `date -u`.
-2. Read `decisions.json` from the review folder if there is one and act
-   on what's new in it, as section 7 says.
-3. Fetch threads/branch/runs; find what changed since the last fetch.
-4. Move pills: pushed commits, new replies (link them on the card), newly
-   resolved threads, new reviewer questions (new questions = action).
+2. Fetch: `fetch_pr_state.py OWNER/REPO N --since <headSha> --out
+   <folder>/pr-state.json` (section 1), plus branch state and runs.
+3. Run `python3 ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/apply_evidence.py
+   <folder> --state <folder>/pr-state.json`. It applies what's new in
+   `decisions.json` (drops, rewritten replies, posted replies ->
+   `replied`), flips `fixedlocal` to `fixedpushed` once the commit is on
+   the pull request, and runs the commit-reply audit (`replyMissing`).
+   Its `todo` lists what's left: `agreed` fixes to make and `notes` to
+   act on, as section 7 says.
+4. Move the other pills from `pr-state.json`: new replies (link them on
+   the card), newly resolved threads, new reviewer questions (new
+   questions = action).
 5. Add cards for genuinely new threads.
-6. Run the commit-reply audit.
-7. Recount the tally (it must equal the card count).
-8. Rewrite `findings.json` (section 6) and run the check.
-9. If the review replies have a report, republish the same path. Summarize to the user: what changed since last
-   run, then the current action queue with ready-to-post drafts.
+6. Rewrite `findings.json` (section 6) and run the check.
+7. If the review replies have a report, rebuild it with
+   `render_report.py` (it checks the tally against the card count) and
+   republish the same path.
+8. Summarize to the user: what changed since last run, then the current
+   action queue with ready-to-post drafts.
 
 ## Acting on the feedback itself
 
