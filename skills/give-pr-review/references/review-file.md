@@ -26,7 +26,12 @@ whole and atomically: to `<name>.tmp` in the same folder, then rename it
 over `<name>`.
 
 `scripts/check_review_file.py <folder>` checks both files against this
-page; give-pr-review runs it after every write.
+page; give-pr-review runs it after every write. The other scripts beside
+it work on the same folder: `fetch_pr_state.py` writes `pr-state.json`
+(what GitHub holds), `apply_evidence.py` makes the changes to
+`findings.json` that need no judgment, `render_report.py` builds the
+report page from it, and `merge_findings.py` merges review passes before
+there is a file.
 
 ## findings.json
 

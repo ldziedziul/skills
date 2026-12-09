@@ -131,6 +131,19 @@ from memory or from other agents' lists.
 
 ## 4. Merge, then verify every finding
 
+Save each agent's final message to a file named after its perspective
+and run the mechanical merge first:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/merge_findings.py tests=<f1> "silent failures"=<f2> ...
+```
+
+It parses the FINDING blocks, maps severity and certainty synonyms,
+folds findings on the same file within 3 lines that read alike (listing
+every perspective in `lenses`) and sorts them. Findings it put close
+together but did not fold carry `nearby`: decide those yourself. An
+agent under `failed` returned nothing parseable (see Errors). Then:
+
 - **Merge** findings on the same file within a few lines that make the
   same claim; keep the strongest wording and list every perspective that
   raised it as a lens chip on the card. Two perspectives that contradict
@@ -159,15 +172,24 @@ from memory or from other agents' lists.
 
 Skip this section when the run has no report (see the top).
 
-Start from [references/report-template.html](references/report-template.html):
-copy it and fill its `FILL:` sections - never write the UI from scratch. Its
-CSS and JS already implement the page's behaviour (filters, decisions,
-editable drafts, export), which `../_review-report-kit/README.md` describes.
-The template is generated from `../_review-report-kit/`; never edit it by
-hand - edit the kit and run
-`python3 ${CLAUDE_SKILL_DIR}/../_review-report-kit/build.py`.
+The page is built from the review file, after it is written and checked
+(section 8) - never by hand:
 
-Every card carries: a **stable title**, a **status pill**, a **severity
+```bash
+python3 ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/render_report.py <folder>
+```
+
+It fills [references/report-template.html](references/report-template.html)
+(generated from `../_review-report-kit/`, whose README describes the
+page's behaviour) from `findings.json`. Put the header's perspectives
+sentence (each perspective run with the survey fact behind it, the ones
+skipped and why, any that failed) in `<folder>/page.json` as
+`"perspectives"`, with any section notes; the script's docstring lists
+the keys. A report first built by hand under another prefix keeps it
+with `"keyPrefix"` there. To change how the page looks or behaves, edit
+the kit and run `python3 ${CLAUDE_SKILL_DIR}/../_review-report-kit/build.py`.
+
+What the review file must hold for the page - every card carries: a **stable title**, a **status pill**, a **severity
 badge** before the title (`tag sev major|minor|nit`, 🛑 / 🔧 / ✏️ come
 from the theme) and a **certainty tag** after the status pill (`tag cert
 verified|likely|unsure`, dot meter from the theme) (an old-label card on a re-run maps
@@ -187,12 +209,11 @@ Write it so it can go up unedited; the block is editable on the page, so
 their wording wins from there. Cards that ship a code change do not need
 one.
 
-Keep on every run: the exact timestamp from `date -u +"%Y-%m-%d %H:%M
-UTC"` in `#updated-at`; `KEY_PREFIX = "self-review-<repo>-<pr or
-branch>-"` set once; stable titles; stable favicon; the same file path so
-the URL never changes; a short publish label (`refresh-1446utc`); a footer
-naming the head SHA, when pills were last re-verified, and which
-perspectives ran.
+The script takes the refresh time from `updatedAt`, sets `KEY_PREFIX =
+"self-review-<repo>-<pr or branch>-"` and writes the footer (head SHA,
+refresh time, perspectives). Keep titles stable; publish
+`<folder>/report.html` - always that path, so the URL never changes -
+with a stable favicon and a short publish label (`refresh-1446utc`).
 
 ## 6. Pills
 
@@ -291,8 +312,7 @@ press Fix or Apply now - is a short run, not a re-run:
    - a `note` that isn't its `reply.note`: act on it as `MY COMMENT`,
      then set `reply` and append to `talk`.
 3. Write `findings.json` (section 8), check it; if the review has a
-   report, rebuild and republish
-   the report.
+   report, rebuild it with `render_report.py` and republish it.
 4. Answer in chat a line per card: what you did.
 
 Fixes need the pull request's branch checked out where this session
@@ -301,18 +321,27 @@ runs; if it isn't, stop and say so rather than fixing elsewhere.
 ## 10. Re-run checklist
 
 1. Timestamp via `date -u`.
-2. Read `decisions.json` from the review folder if there is one and act
-   on what's new in it, as section 9 says.
-3. Fetch the new head; list commits and touched files since the recorded
-   SHA.
-4. Re-verify every card whose lines were touched, and every card the user
-   marked fixed; flip on evidence (section 6).
+2. For a pull request, fetch: `python3
+   ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/fetch_pr_state.py
+   OWNER/REPO N --since <headSha> --out <folder>/pr-state.json`. For a
+   branch, list commits and touched files since the recorded SHA with
+   `git log` / `git diff`.
+3. Run `python3 ${CLAUDE_SKILL_DIR}/../give-pr-review/scripts/apply_evidence.py
+   <folder> [--state <folder>/pr-state.json]`. It applies what's new in
+   `decisions.json` (drops, rewritten PR notes), flips `fixedlocal` to
+   `fixedpushed` once the commit is on the pull request, and open cards
+   whose lines commits touched to `stale`. Its `todo` lists the rest:
+   `agreed` fixes and `notes` to act on as section 9 says, `reverify`
+   cards.
+4. Re-verify every `reverify` card, every card whose lines were touched,
+   and every card the user marked fixed; flip on evidence (section 6).
 5. Do not re-review by default. Only when the user asks ("also review the
    new commits") run the same perspectives over the diff since the
    recorded SHA, and mark new cards with the push that introduced them.
-6. Recount the tally mechanically against the card count.
-7. Rewrite `findings.json` (section 8) and run the check.
-8. If the review has a report, republish the same path. Summarize what changed since the last run,
+6. Rewrite `findings.json` (section 8) and run the check.
+7. If the review has a report, rebuild it with `render_report.py` (it
+   checks the tally against the card count) and republish the same path.
+8. Summarize what changed since the last run,
    then the current queue (`to fix`, `explain in PR`, `stale`).
 
 ## Errors - stop, do not improvise
