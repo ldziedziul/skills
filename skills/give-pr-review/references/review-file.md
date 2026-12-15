@@ -65,7 +65,7 @@ What Claude found and what it last knew about each finding.
       "startLine": null,
       "side": "RIGHT",
       "link": "https://github.com/acme/widgets/pull/382/changes#diff-...R42",
-      "verdict": "The loop retries at once on every failure ...",
+      "verdict": "**Problem:** the loop retries at once on every failure ...\n\n**Impact:** a server that is down gets a request every few ms ...",
       "snippet": { "lang": "ts", "code": "while (!ok) { ok = await run(); }" },
       "suggestion": null,
       "draft": "This retries in a tight loop. Couldn't we back off here? WDYT?",
@@ -112,7 +112,22 @@ What Claude found and what it last knew about each finding.
     `LEFT` for removed lines. `path` and `line` are null for a comment on
     the whole pull request.
   - `link` - the card's link into the diff, or a permalink.
-  - `verdict` - the verdict with its evidence, Markdown.
+  - `verdict` - the verdict with its evidence, Markdown, laid out so it
+    scans (a card still to post - `topost` or `stale` - must follow it;
+    the check enforces the first two parts):
+    - `**Problem:**` - one or two sentences: what is wrong, in words.
+    - `**Impact:**` - one or two sentences: what happens because of it.
+    - then, when there are any, the exact names it applies to (repos,
+      files, commands, keys) as a bulleted list, once, instead of a run of
+      inline code in a sentence;
+    - then `**Also:**` with one bullet per side observation, each led by a
+      bold word (`**Inconsistency:**`, `**Concurrency:**`);
+    - last, each in its own paragraph, `Parity:` (how the code it replaces
+      behaved) and `Assumes:` (the premise a `likely` or `unsure` card
+      could not check). The panel shows these smaller and dimmed.
+    Keep every concrete fact (line links, field names, requirement IDs);
+    the layout moves facts, it never drops them. No lens prefix
+    ("Architecture:") - `lens` shows it.
   - `snippet` - `{ lang, code }` of the code in question, or null.
   - `suggestion` - a unified diff of a concrete fix, or null.
   - `draft` - the paste-ready comment, Markdown: what gets posted.

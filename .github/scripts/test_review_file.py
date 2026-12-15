@@ -61,6 +61,17 @@ class ReviewFileTest(unittest.TestCase):
     def test_ids_must_be_slugs(self):
         self.assertTrue(any("slug" in p for p in check.problems(self.folder(self.finding(id="Retry loop")))))
 
+    def test_a_card_to_post_lays_its_verdict_out_as_problem_then_impact(self):
+        flat = "The loop retries at once on every failure, so a down server is hammered."
+        self.assertTrue(any("Problem" in p for p in check.problems(self.folder(self.finding(verdict=flat)))))
+        self.assertTrue(any("Problem" in p for p in check.problems(self.folder(self.finding(status="stale", verdict=flat)))))
+        self.assertTrue(any("Impact" in p for p in check.problems(self.folder(self.finding(verdict="**Problem:** it retries at once.")))))
+
+    def test_a_posted_card_keeps_the_verdict_it_was_posted_with(self):
+        flat = "The loop retries at once on every failure."
+        posted = self.finding(status="posted", verdict=flat, thread={"url": "https://github.com/acme/widgets/pull/382#discussion_r1", "commentId": 1})
+        self.assertEqual(check.problems(self.folder(posted)), [])
+
     def test_a_comment_on_the_whole_pull_request_has_no_line(self):
         whole = self.finding(path=None, line=None, startLine=None, side=None)
         self.assertEqual(check.problems(self.folder(whole)), [])

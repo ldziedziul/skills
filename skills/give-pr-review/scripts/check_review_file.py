@@ -157,6 +157,11 @@ def check_findings(data):
         for key in ("title", "verdict") if own or answering else ("title", "verdict", "draft"):
             if not _str(f.get(key)):
                 found.append(f"{where}: {key} is missing")
+        if not (own or answering) and f.get("status") in ("topost", "stale") and _str(f.get("verdict")):
+            if not f["verdict"].lstrip().startswith("**Problem:**"):
+                found.append(f"{where}: a verdict to post starts with **Problem:** (review-file.md, verdict)")
+            elif "**Impact:**" not in f["verdict"]:
+                found.append(f"{where}: a verdict to post says **Impact:** after its problem (review-file.md, verdict)")
         if own and f.get("draft") is not None and not _str(f.get("draft")):
             found.append(f"{where}: draft must be a PR note or null")
         if own and f.get("status") == "explain" and not _str(f.get("draft")):

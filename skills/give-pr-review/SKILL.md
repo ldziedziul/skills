@@ -86,11 +86,9 @@ else is available, say so and stop.
 Merge before carding (section 3): drop exact duplicates (same file:line,
 same underlying issue) across passes, keeping the clearest phrasing; when
 two passes flag the same spot from different angles, keep one card and
-fold both observations into its verdict rather than doubling up. Name the
-lens in a finding's verdict lead when it isn't the bug/ops pass (e.g.
-"Architecture:", "Maintainability:") so it reads distinctly from a
-Lukasz-voice call-out - the template's tag classes are severity and certainty only, so
-this goes in the verdict text, not a new tag.
+fold both observations into its verdict rather than doubling up. The
+pass a finding came from goes in its `lens` field, which the card shows;
+don't repeat it as a prefix in the verdict.
 
 Save each pass's final message to a file and let the script do the
 mechanical part of the merge - parsing both output shapes, mapping
@@ -178,6 +176,10 @@ Every card carries:
 - the **verdict** with evidence - verify each finding against the
   actual code before carding it; your check sets the certainty, and a
   `likely` or `unsure` verdict names the premise you could not check.
+  Lay it out as review-file.md's `verdict` says - `**Problem:**`,
+  `**Impact:**`, the exact names as a list, `**Also:**` bullets, then
+  `Parity:` and `Assumes:` last - so the user sees what's wrong and why
+  it matters before the detail.
   An `unsure` card's paste-ready comment is a question. If the PR branch is not checked out
   locally, fetch it into a worktree (`git fetch origin pull/N/head` +
   `git worktree add`) or read files at the head SHA via `gh api` - never
