@@ -2,6 +2,6 @@
 # before it is made, with the same rules as CI (.betterleaks.toml).
 repos:
   - repo: https://github.com/betterleaks/betterleaks
-    rev: 8d77e1712fb06fd14444cc648686f1d5655e28a8  # frozen: v1.10.0
+    rev: bc75d2b1c15aa90276023ec7fd4c61ef5853af76  # frozen: v2.0.3
     hooks:
       - id: betterleaks
