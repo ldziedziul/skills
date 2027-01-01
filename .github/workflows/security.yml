@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
 
       # The pushed or proposed commits; it checks whether a found key still works.
-      - uses: trufflesecurity/trufflehog@ea68ca03c865c5f324e86e849ced20ed3cf9dbbb # v3.99.8
+      - uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
         with:
           version: 3.99.8
           extra_args: --results=verified,unknown
